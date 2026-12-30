@@ -318,7 +318,7 @@ if [[ -n $(newest "$D") ]]; then
   is_quick=$SECONDS; $L/bin/lucy-audit scheduled && (( SECONDS - is_quick < 5 )) && [[ $(newest "$D") == $LAST ]] && ok "she doesn't run again until it's due" || bad "she ran again although it isn't due"
 else bad "she didn't run by herself: $(/bin/cat "$D/stopped")"; fi
 # What Lucy's app does: look as the person, then approve and change a setting with admin rights and no Terminal.
-as_me $L/bin/lucy-audit changes --store "$D" >/tmp/changes.json && /usr/bin/plutil -convert xml1 -o /dev/null /tmp/changes.json && ok "the person can read what's waiting" || bad "what's waiting: $(/usr/bin/head -c 600 /tmp/changes.json)"
+as_me $L/bin/lucy-audit changes --store "$D" >/tmp/changes.json && /usr/bin/plutil -convert json -o /dev/null /tmp/changes.json && ok "the person can read what's waiting" || bad "what's waiting: $(/usr/bin/head -c 600 /tmp/changes.json)"
 PICK=$(/usr/bin/plutil -extract lists.0.id raw -o - /tmp/changes.json):$(/usr/bin/plutil -extract lists.0.fingerprint raw -o - /tmp/changes.json)
 PICK+=:$(( $(/usr/bin/plutil -extract lists.0.changes raw -o - /tmp/changes.json) > 0 ))
 $L/bin/lucy-audit approve --exactly "$PICK" </dev/null >/tmp/exactly.log 2>&1 && [[ -e $D/approved/${PICK%%:*} ]] && $L/bin/lucy-audit verify >/dev/null && ok "an exact approval is saved" || bad "an exact approval: $PICK $(/bin/cat /tmp/exactly.log)"
