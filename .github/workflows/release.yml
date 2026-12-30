@@ -1,0 +1,28 @@
+name: release
+# Pushing a tag such as v0.2.0 builds the disk image and puts it in a draft release.
+# Nobody sees a draft until a person publishes it.
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: swift test --package-path app
+      - run: zsh -f app/make-app.zsh --release
+      - name: Is it the version the tag says, for both kinds of Mac?
+        run: |
+          app=app/build/Lucy.app
+          test "v$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$GITHUB_REF_NAME"
+          lipo "$app/Contents/MacOS/Lucy" -verify_arch arm64 x86_64
+          codesign --verify --strict "$app"
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "Lucy Looks ${GITHUB_REF_NAME#v}" --notes-file app/release-notes.md app/build/*.dmg app/build/*.dmg.sha256

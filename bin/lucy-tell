@@ -1,0 +1,23 @@
+#!/bin/zsh -f
+# lucy-tell: tells you how the last check-up went. It never checks anything itself.
+#
+# It runs as you, without admin rights, and apart from lucy-audit, because it's the only part of
+# Lucy that can send something out. It only does that when your settings have a report.to address.
+#   lucy-tell            say what's new, and send the monthly email when it's due
+#   lucy-tell --email    send the newest report now
+emulate -R zsh
+setopt no_nomatch extended_glob typeset_silent
+zmodload zsh/datetime || exit 70
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=en_US.UTF-8
+umask 077
+(( EUID )) || { print -u2 "lucy-tell: Run this without sudo"; exit 1 }
+LUCY_DIR=${${(%):-%x}:A:h:h}
+STORE="/Library/Application Support/Lucy"
+MINE="$HOME/Library/Application Support/Lucy-tell"
+typeset -gA CFG CHECK_TITLE
+source "$LUCY_DIR/lib/core.zsh" && source "$LUCY_DIR/lib/settings.zsh" || exit 70
+for part in cis more watch; do source "$LUCY_DIR/checks/$part.zsh" || exit 70; done
+source "$LUCY_DIR/lib/tell.zsh" || exit 70
+/bin/mkdir -p "$MINE" || exit 1
+[[ -r $STORE/runs ]] || { [[ -e $STORE ]] && notify "Lucy can't reach her reports" "Only an administrator can read them."; exit 1 }
+tell_all "${1:-}"

@@ -1,0 +1,15 @@
+(version 1)
+; macOS enforces this while the checks run: no internet, and no writing outside
+; Lucy's own folder. Tools can still ask other macOS services questions, which is
+; how most settings are read. So this is a seatbelt, not a wall.
+(allow default)
+(deny network-outbound (remote ip))
+(deny network-inbound (local ip))
+; Looking up a name is a question to a macOS service, which then goes online itself.
+(deny network-outbound (literal "/private/var/run/mDNSResponder"))
+(deny mach-lookup (global-name "com.apple.dnssd.service"))
+(deny file-write*)
+(allow file-write* (subpath (param "STORE")))
+; An empty temporary folder, for Homebrew only.
+(allow file-write* (subpath (param "SPARE")))
+(allow file-write-data (literal "/dev/null") (literal "/dev/tty") (literal "/dev/dtracehelper"))

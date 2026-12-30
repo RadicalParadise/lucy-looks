@@ -1,0 +1,50 @@
+name: tests
+on:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  made-up-answers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -yq zsh
+      - run: |
+          for t in cis more; do zsh -f tests/$t-test.zsh >$t.txt 2>&1 & jobs="$jobs $!"; done
+          # As root, so it also tests what an admin run refuses.
+          sudo zsh -f tests/engine-test.zsh >engine.txt 2>&1 & jobs="$jobs $!"
+          bad=0; for j in $jobs; do wait $j || bad=1; done
+          tail -n 40 cis.txt more.txt engine.txt; exit $bad
+  lies:
+    # Makes the checks lie, one line at a time, and expects the tests to notice each one.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -q && sudo apt-get install -yq zsh
+      - run: zsh -f tests/mutate.zsh 8
+  real-mac:
+    # A throwaway macOS 26 machine. The test breaks its settings on purpose.
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Break this Mac and see whether Lucy notices
+        run: |
+          /bin/zsh -f tests/engine-test.zsh >"$RUNNER_TEMP/engine.txt" 2>&1 & engine=$!
+          sudo /bin/zsh -f tests/real-mac-test.zsh --yes-break-this-mac; real=$?
+          wait $engine; made_up=$?
+          tail -40 "$RUNNER_TEMP/engine.txt"
+          exit $(( real || made_up ))
+        shell: bash {0}

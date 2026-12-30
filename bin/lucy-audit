@@ -1,0 +1,159 @@
+#!/bin/zsh -f
+# lucy-audit: checks this Mac's security settings. It looks, and changes nothing.
+#
+#   lucy-audit                 run every check and write a report
+#   lucy-audit approve [ID…]   approve the changes the last report showed
+#   lucy-audit verify [LINK]   check that past reports haven't been edited
+#   lucy-audit schedule on     run by herself every few days, and tell you about it
+#   lucy-audit schedule off    stop doing that
+#   lucy-audit set NAME VALUE  change report.to or every_days. Without a value it's taken out
+#   lucy-audit exempt CHECK REASON   leave a check out. "unexempt CHECK" brings it back
+#   lucy-audit list            list every check
+#   lucy-audit changes         what's waiting to be approved, for Lucy's app
+#
+# Options: --settings FILE   --store FOLDER
+emulate -R zsh
+setopt no_nomatch extended_glob typeset_silent no_monitor
+zmodload zsh/datetime zsh/zselect zsh/system zsh/stat || exit 70
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin LC_ALL=en_US.UTF-8 TZ=${TZ:-}
+[[ -n $TZ ]] || unset TZ
+umask 027
+
+LUCY_DIR=${${(%):-%x}:A:h:h}
+
+# An admin run only trusts what an administrator alone can change, or any program could
+# borrow those rights by editing this code. The whole path counts, not just the last part.
+only_root() {  # PATH
+  local -A s; local acl
+  zstat -LH s -- "$1" 2>/dev/null || return 1
+  (( s[uid] == 0 )) || return 1
+  (( (s[mode] & 8#022) == 0 )) || return 1
+  [[ $OSTYPE == darwin* ]] || return 0
+  acl=$(/bin/ls -lde -- "$1") || return 1
+  [[ $acl != *" allow "*(write|append|add_|delete|chown)* ]]
+}
+owned_safely() {  # PATH
+  (( EUID == 0 )) || return 0
+  local p=${1:A}
+  while only_root "$p"; do [[ $p == / ]] && return 0; p=${p:h}; done
+  return 1
+}
+if (( EUID == 0 )); then
+  safe=1; owned_safely "$LUCY_DIR" || safe=0
+  for part in "$LUCY_DIR"/{bin,lib,checks,settings}{,/**/*}(DN); do [[ ! -L $part ]] && only_root "$part" || safe=0; done
+  (( safe )) || { print -ru2 -- "lucy-audit: Other programs could change $LUCY_DIR, so it isn't safe to run with admin rights. Copy Lucy to a folder that only an administrator can change. The README shows how."; exit 1 }
+fi
+for part in core settings audit report store schedule; do source "$LUCY_DIR/lib/$part.zsh" || exit 70; done
+for part in cis more watch; do source "$LUCY_DIR/checks/$part.zsh" || exit 70; done
+
+die() { print -ru2 -- "lucy-audit: $1"; exit 1 }
+
+typeset -a ARGS PATIENT
+SETTINGS= STORE= INSIDE=no COMMAND=run
+while (( $# )); do
+  # A reason is a person's own words, so it can start with anything.
+  [[ ${ARGS[1]:-} == exempt ]] && (( ${#ARGS} == 2 )) && { ARGS+=("$1"); shift; continue }
+  case $1 in
+    --settings|--store) (( $# > 1 )) || die "$1 needs a path"
+      [[ $1 == --settings ]] && SETTINGS=${2:A} || STORE=${2:A}; shift 2 ;;
+    --inside-lock) INSIDE=yes; shift ;;
+    --patient) PATIENCE=4 PATIENT=(--patient); shift ;;
+    -h|--help) sed -n '2,15s/^# \{0,1\}//p' "$LUCY_DIR/bin/lucy-audit"; exit 0 ;;
+    --exactly) ARGS+=("$1"); shift ;;
+    -*) die "I don't know the option $1" ;;
+    *) ARGS+=("$1"); shift ;;
+  esac
+done
+(( ${#ARGS} )) && { COMMAND=$ARGS[1]; shift ARGS }
+
+if [[ $COMMAND == list ]]; then
+  for id in $CHECK_IDS; do print -r -- "$id$TAB$CHECK_WEIGHT[$id]$TAB$CHECK_WHO[$id]$TAB$CHECK_REF[$id]$TAB$CHECK_TITLE[$id]"; done
+  exit 0
+fi
+[[ $COMMAND == (run|approve|changes|set|exempt|unexempt|verify|schedule|scheduled) ]] || die "I don't know the command $COMMAND. Try --help"
+[[ $OSTYPE == darwin* ]] || die "These checks are for macOS"
+
+# Who is at the Mac?
+LUCY_USER=$(/usr/bin/stat -f %Su /dev/console 2>/dev/null)
+if ! is_admin; then LUCY_USER=$(/usr/bin/id -un); elif [[ $LUCY_USER == (root|loginwindow|_*) ]]; then LUCY_USER=; fi
+if [[ -n $LUCY_USER ]]; then
+  LUCY_UID=$(/usr/bin/id -u "$LUCY_USER")
+  LUCY_HOME=$(/usr/bin/dscl . -read "/Users/$LUCY_USER" NFSHomeDirectory 2>/dev/null)
+  LUCY_HOME=${LUCY_HOME#NFSHomeDirectory: }
+  [[ $LUCY_HOME == /*  && $LUCY_UID == <-> ]] || LUCY_USER= LUCY_HOME=
+fi
+
+# sudo keeps the person's home folder, and tools look there for settings of their own.
+is_admin && export HOME=/private/var/root
+
+case $COMMAND in
+  verify) open_store; verify_store "${ARGS[1]:-}"; exit ;;
+  approve) open_store; approve_changes "$ARGS[@]"; exit ;;
+  changes) open_store read; list_changes; exit ;;
+  set) open_store; change_setting "$ARGS[@]"; exit ;;
+  exempt) (( ${#ARGS} <= 2 )) || die "Put the reason in quotes"; open_store; leave_out "$ARGS[@]"; exit ;;
+  unexempt) open_store; take_back "$ARGS[@]"; exit ;;
+  schedule) open_store; schedule "${ARGS[1]:-}"; exit ;;
+  scheduled) open_store look; run_if_due; exit ;;
+esac
+
+# ---------- Run ----------
+
+open_store
+make_work() {
+  WORK=$(/usr/bin/mktemp -d "$STORE/.work.XXXXXXXX") || die "Couldn't make a working folder"
+  # These two can't answer inside the lock: sudo won't start, and XProtect always says "disabled".
+  /usr/bin/xprotect status >"$WORK/xprotect-status" 2>&1 </dev/null
+  is_admin && /usr/bin/sudo -V >"$WORK/sudo-settings" 2>/dev/null </dev/null
+  return 0
+}
+drop_work() { [[ -n $WORK && $WORK == "$STORE"/.work.* ]] && /bin/rm -rf -- "$WORK" }
+
+[[ -n $SETTINGS ]] || { SETTINGS=$STORE/settings.conf; [[ -e $SETTINGS ]] || SETTINGS=$LUCY_DIR/settings/default.conf }
+owned_safely "$SETTINGS" || die "Only an administrator should be able to change $SETTINGS. Fix that first"
+load_settings "$SETTINGS" && check_settings || { print -ru2 -- "lucy-audit: $SETTINGS_PROBLEM."; settings_advice "$SETTINGS" >&2; exit 78 }
+
+# macOS itself holds Lucy to her promise: no internet, and no writing outside her own folder.
+if [[ $INSIDE == no && -x /usr/bin/sandbox-exec ]]; then
+  make_work
+  # Homebrew needs somewhere to put temporary files. It belongs to the person, and so does tidying it up.
+  as_person() { if is_admin && [[ -n $LUCY_USER ]]; then /bin/zsh -fc "$AS_USER" lucy "$LUCY_USER" "$LUCY_UID" "$LUCY_HOME" "$@"; else "$@"; fi }
+  SPARE=$(as_person /usr/bin/mktemp -d /private/tmp/lucy.XXXXXXXX) || die "Couldn't make a temporary folder"
+  # The lock opens this one folder, so it has to be exactly what was asked for.
+  [[ $SPARE == /private/tmp/lucy.[A-Za-z0-9](#c8) && -d $SPARE && ! -L $SPARE ]] || die "The temporary folder isn't what Lucy asked for"
+  print -r -- "$SPARE" >"$WORK/spare"
+  /usr/bin/sandbox-exec -D STORE="$STORE" -D SPARE="$SPARE" -f "$LUCY_DIR/lib/lock.sb" \
+    /bin/zsh -f "$LUCY_DIR/bin/lucy-audit" --inside-lock $PATIENT --settings "$SETTINGS" --store "$STORE" run "$WORK"
+  rc=$?
+  [[ $SPARE == /private/tmp/lucy.* ]] && as_person /bin/rm -rf -- "$SPARE"
+  drop_work
+  exit $rc
+fi
+WORK=${ARGS[1]:-}
+if [[ -z $WORK ]]; then
+  make_work
+  trap drop_work EXIT
+fi
+[[ $WORK == "$STORE"/.work.* ]] || die "The working folder is in the wrong place"
+
+# Test the lock instead of assuming it. The name is random and must be new, so nobody can
+# leave a link there that points an admin run at another file.
+LOCK_FILES=1 LOCK_NET=0 LOCK_NAMES=0
+if probe=$(/usr/bin/mktemp /private/var/tmp/.lucy-lock.XXXXXXXX 2>/dev/null); then LOCK_FILES=0; /bin/rm -f -- "$probe"; fi
+# These two stay on this Mac. A blocked one says "not permitted". Any other answer means it got through.
+zmodload zsh/net/tcp zsh/net/socket || exit 70
+[[ "$(ztcp 127.0.0.1 9 2>&1)" == *"not permitted"* ]] && LOCK_NET=1
+[[ "$(zsocket /var/run/mDNSResponder 2>&1)" == *"not permitted"* ]] && LOCK_NAMES=1
+LOCKED=$(( LOCK_FILES && LOCK_NET && LOCK_NAMES ))
+
+strftime -s STARTED '%Y-%m-%dT%H:%M:%S%z' $EPOCHSECONDS
+TODAY=${STARTED%%T*}
+MACOS="macOS $(/usr/bin/sw_vers -productVersion) ($(/usr/bin/sw_vers -buildVersion))"
+CODE_SHA=$(cd "$LUCY_DIR" && /usr/bin/find bin lib checks -type f -print0 | /usr/bin/sort -z | /usr/bin/xargs -0 /usr/bin/shasum -a 256 | /usr/bin/shasum -a 256); CODE_SHA=${CODE_SHA%% *}
+SETTINGS_SHA=$(/usr/bin/shasum -a 256 "$SETTINGS"); SETTINGS_SHA=${SETTINGS_SHA%% *}
+run_all
+strftime -s FINISHED '%Y-%m-%dT%H:%M:%S%z' $EPOCHSECONDS
+save_run || die "Couldn't save the report"
+write_text
+print -r -- ""
+print -r -- "$RUN_DIR/report.html"

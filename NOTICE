@@ -1,0 +1,18 @@
+Lucy Looks
+Copyright 2026 RadicalParadise
+
+Licensed under the Apache License, Version 2.0. See the LICENSE file. That covers everything
+here apart from the parts below, which stay under their own licence.
+
+The rule names and some commands in checks/cis.zsh and its tests, and the list in
+tests/cis-level-1.txt, are adapted from the macOS Security Compliance Project
+by the National Institute of Standards and Technology and contributors
+(https://github.com/usnistgov/macos_security, Tahoe guidance, revision 3.0),
+licensed under Creative Commons Attribution 4.0 International
+(https://creativecommons.org/licenses/by/4.0/). The checks were changed:
+they report when they can't run, and look at a Mac's actual settings as well
+as company profiles. NIST and the contributors offer their work as it is, without
+warranties of any kind, as section 5 of that licence says.
+
+CIS Benchmarks are a product of the Center for Internet Security. This project
+isn't affiliated with, or endorsed by, NIST, CIS or Apple.

@@ -1,0 +1,35 @@
+#!/bin/zsh -f
+# lucy-install: puts this copy of Lucy where only an administrator can change it.
+#   sudo bin/lucy-install [SETTINGS-FILE]
+# The version that was there goes to the Trash. Reports and approved lists stay as they are.
+emulate -R zsh
+setopt no_nomatch extended_glob
+zmodload zsh/datetime || exit 70
+export PATH=/usr/bin:/bin:/usr/sbin:/sbin
+umask 022
+stop() { [[ -n $NEW && $NEW == /Library/lucy-new.* ]] && /bin/rm -rf -- "$NEW"; print -ru2 -- "lucy-install: $1. Nothing was installed."; exit 1 }
+SRC=${${(%):-%x}:A:h:h} HOME_=/Library/Lucy STORE="/Library/Application Support/Lucy" NEW=
+(( EUID == 0 )) && [[ $OSTYPE == darwin* ]] || stop "This needs a Mac and admin rights. Put sudo in front"
+[[ $SRC != $HOME_ ]] || stop "This is the copy that's already installed"
+
+NEW=$(/usr/bin/mktemp -d /Library/lucy-new.XXXXXXXX) || stop "Couldn't make a folder in /Library"
+/bin/cp -R "$SRC"/{bin,lib,checks,settings} "$NEW/" && /bin/chmod -RN "$NEW" && /usr/sbin/chown -R 0:0 "$NEW" && /bin/chmod -R u=rwX,go=rX "$NEW" || stop "Couldn't copy her"
+"$NEW/bin/lucy-audit" list >/dev/null || stop "The new copy doesn't start"
+if [[ -n ${1:-} ]]; then
+  # Try the settings before anything moves.
+  why=$(source "$NEW/lib/core.zsh"; source "$NEW/lib/settings.zsh"; for part in cis more watch; do source "$NEW/checks/$part.zsh"; done
+    load_settings "$1" && check_settings || print -r -- "$SETTINGS_PROBLEM") || stop "Couldn't read $1"
+  [[ -z $why ]] || stop "$why"
+fi
+
+person=$(/usr/bin/stat -f %Su /dev/console) trash=/private/var/root/.Trash
+[[ $person == (root|loginwindow|_*) ]] || trash=$(/usr/bin/dscl . -read "/Users/$person" NFSHomeDirectory | /usr/bin/sed 's/^NFSHomeDirectory: //')/.Trash
+[[ -L $trash ]] && trash=/private/var/root/.Trash  # a link could point anywhere
+/bin/mkdir -p "$trash" "$STORE" && /bin/chmod 750 "$STORE" || stop "Couldn't make her folders"
+if [[ -e $HOME_ ]]; then /bin/mv "$HOME_" "$trash/Lucy-before-$EPOCHSECONDS" || stop "Couldn't move the old version to the Trash"; fi
+/bin/mv "$NEW" "$HOME_" || stop "Couldn't move her into place. The old version is in the Trash"
+if [[ -n ${1:-} ]]; then
+  [[ -e $STORE/settings.conf ]] && ! /usr/bin/cmp -s "$1" "$STORE/settings.conf" && /bin/mv "$STORE/settings.conf" "$trash/Lucy-settings-before-$EPOCHSECONDS.conf"
+  /bin/cp "$1" "$STORE/settings.conf" && /usr/sbin/chown 0:80 "$STORE/settings.conf" && /bin/chmod 640 "$STORE/settings.conf" || { print -ru2 "lucy-install: Lucy is installed, but her settings aren't"; exit 1 }
+fi
+print "Lucy is installed in $HOME_."

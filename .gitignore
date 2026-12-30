@@ -1,0 +1,7 @@
+.DS_Store
+# Only the default settings are for everyone. Anybody's own stay out of the repository.
+/settings/*
+!/settings/default.conf
+*.private.conf
+/app/.build/
+/app/build/

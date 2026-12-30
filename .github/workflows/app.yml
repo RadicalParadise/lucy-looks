@@ -1,0 +1,39 @@
+name: app
+on:
+  pull_request:
+    paths: ['app/**', 'lib/**', 'checks/**', 'bin/**', 'settings/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    # A throwaway macOS 26 machine. The last step adds an administrator to it.
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - run: swift test --package-path app
+      - run: zsh -f app/make-app.zsh --pictures
+      - name: Does it open and stay open?
+        run: |
+          open app/build/Lucy.app; sleep 6
+          pgrep -x Lucy; codesign -dv app/build/Lucy.app 2>&1 | grep -E "Identifier|flags"
+          screencapture -x "$RUNNER_TEMP/desktop.png" || true
+          pkill -x Lucy
+      - name: Pictures from made-up reports
+        run: |
+          zsh -f app/tools/made-up-reports.zsh "$RUNNER_TEMP/made-up"
+          app/build/LucyShots "$RUNNER_TEMP/made-up" "$PWD" "$RUNNER_TEMP/pictures"
+          mv "$RUNNER_TEMP/desktop.png" "$RUNNER_TEMP/pictures/" || true
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        if: always()
+        with:
+          name: pictures
+          path: ${{ runner.temp }}/pictures
+      - name: Do Set up and an admin run started by macOS work?
+        run: zsh -f app/tools/admin-run-test.zsh --yes-break-this-mac
