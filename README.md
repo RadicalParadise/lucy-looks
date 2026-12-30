@@ -7,7 +7,9 @@
 
 Lucy checks whether a Mac is set up safely and says what to do about it in plain words. She looks, and never changes anything.
 
-**This is a draft.** It runs on its author's Mac, and nobody outside the project has reviewed it yet.
+**This is a draft.** It runs on its author's Mac, and nobody outside the project has reviewed it yet. 
+
+Recommended for Personal use and small scale hardening.
 
 ## Install
 
