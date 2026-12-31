@@ -8,6 +8,8 @@ setopt no_unset
 HERE=${${(%):-%x}:A:h:h:h} WORD=$(/usr/bin/uuidgen)
 sudo /usr/sbin/sysadminctl -addUser lucytest -password "$WORD" -admin 2>/dev/null
 RUNS="/Library/Application Support/Lucy/runs"
+# These machines carry several copies of Xcode, which take minutes each to verify.
+sudo /bin/mkdir -p /private/var/parked && sudo /bin/mv /Applications/Xcode*.app(N) /private/var/parked/ || exit 1
 as_macos() {  # COMMAND: what the app does, with the password typed in for it
   /usr/bin/osascript - "$1" "$WORD" <<'S'
 on run a

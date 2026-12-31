@@ -19,7 +19,7 @@ You need macOS 26, and an administrator's password.
 2. Open it, and drag Lucy into Applications. Then open her from there.
 3. macOS says it can't check her for malware, because she has no paid Apple certificate. Choose **Done**.
 4. Open System Settings, choose Privacy & Security, scroll down, and choose **Open Anyway**.
-5. In Lucy, choose **Set up Lucy**. Her first check takes a few minutes, and then you see your score.
+5. In Lucy, choose **Set up Lucy**. Her first check takes a few minutes, and then you see your score. With Xcode on your Mac it can take much longer, because macOS verifies all of it.
 
 Read the code before you trust it with your password, or [build her yourself](app/README.md#building-it-yourself). Then macOS doesn't warn you.
 

@@ -200,7 +200,8 @@ struct Shown: Identifiable, Equatable {
         guard contents.reports.isEmpty else { return }
         waitingForFirst = true
         defer { waitingForFirst = false }
-        for _ in 0..<100 where contents.reports.first?.id == before && contents.stopped == nil && !contents.newestIsUnreadable {
+        // Up to twenty minutes. Verifying a big app such as Xcode can take macOS a long time.
+        for _ in 0..<400 where contents.reports.first?.id == before && contents.stopped == nil && !contents.newestIsUnreadable {
             try? await Task.sleep(for: .seconds(3))
             await reload()
         }
