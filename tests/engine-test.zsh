@@ -388,7 +388,8 @@ t_slow() { /bin/sleep 1.5; passed "slow" }; CFG=(timeout 1); PATIENCE=1; run_che
 # Rests: twice the work, never past half the limit, and none while a person waits
 naps() { local -F rested=0 began=$EPOCHREALTIME; local n; for n in "$@"; do breathe $n; done; TOOK=$(( EPOCHREALTIME - began )) RESTED=$rested }
 CFG=(timeout 1); naps 5; (( TOOK < 0.2 )) && ok || bad "she rests while a person waits: $TOOK"
-PATIENCE=4; naps 0.1 0.1; (( RESTED > 0.39 && RESTED < 0.41 && TOOK > 0.35 )) && ok || bad "a rest: $RESTED $TOOK"; naps 30 30; (( RESTED < 2.01 && TOOK < 3 )) && ok || bad "rests can use up the limit: $RESTED $TOOK"; PATIENCE=1
+PATIENCE=4; naps 0.1 0.1; (( RESTED > 0.39 && RESTED < 0.41 && TOOK > 0.35 )) && ok || bad "a rest: $RESTED $TOOK"; naps 30 30; (( RESTED < 2.01 && TOOK < 3 )) && ok || bad "rests can use up the limit: $RESTED $TOOK"
+WAS=$STORE STORE=$T/no-reports; mkdir -p "$STORE/runs"; naps 5; (( TOOK < 0.2 )) && ok || bad "she rests in her first check-up: $TOOK"; STORE=$WAS PATIENCE=1
 STORE=$CLEAN
 
 # ---------- An admin run only trusts what an administrator alone can change ----------

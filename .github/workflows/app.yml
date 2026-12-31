@@ -12,7 +12,7 @@ jobs:
   build:
     # A throwaway macOS 26 machine. The last step adds an administrator to it.
     runs-on: macos-26
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:

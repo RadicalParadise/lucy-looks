@@ -9,7 +9,7 @@ setopt err_exit no_unset pipe_fail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 HERE=${${(%):-%x}:A:h}
 cd "$HERE"
-VERSION=0.3.1 WHAT=${1:-}
+VERSION=0.3.2 WHAT=${1:-}
 [[ $WHAT == (|--release|--pictures) ]] || { print -u2 "make-app: I don't know $WHAT"; exit 64 }
 [[ $OSTYPE == darwin* ]] || { print -u2 "make-app: This needs a Mac"; exit 1 }
 

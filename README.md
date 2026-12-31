@@ -86,7 +86,7 @@ Reports go in `/Library/Application Support/Lucy` in an admin run, or `~/Library
 `schedule on` adds two startup files. macOS starts both every hour, and they stop at once unless there's something to do, so a Mac that was asleep or switched off catches up.
 
 - **looks.lucy.audit** checks the Mac every 7 days, or whatever `every_days` says. It needs admin rights.
-  It runs in the background, so macOS gives it what other programs leave over. She also rests between apps while macOS checks their signatures, because that's the heaviest part. Each check may take four times as long then, before it counts as "couldn't check".
+  It runs in the background, so macOS gives it what other programs leave over. She also rests between apps while macOS checks their signatures, because that's the heaviest part. Her first check-up skips the rests, because you're waiting for it. Each check may take four times as long then, before it counts as "couldn't check".
 - **looks.lucy.tell** runs as you. It also starts when a new report is saved. It shows a notification after each check-up, unless the app is open and does that itself, and also when one is late, when she couldn't run, or when her settings have a problem.
 
 With an address in `report.to`, she also emails the newest report once a month, through the Mail app. Without one, nothing ever leaves the Mac. Each email holds the newest link of her record. `verify LINK` later shows whether anything up to that point was rewritten, even by an administrator.

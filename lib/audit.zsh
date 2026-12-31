@@ -3,7 +3,7 @@
 typeset -gA R_STATE R_DETAIL R_TIME
 typeset -gA COUNT_OF
 typeset -g SCORE= VERDICT= VERDICT_TEXT=
-typeset -g VERSION=0.5.0-draft
+typeset -g VERSION=0.5.1-draft
 # Goes up whenever the same Mac would get a different score, so nobody compares the two.
 typeset -g SCORING=3
 

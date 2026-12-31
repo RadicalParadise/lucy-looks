@@ -279,9 +279,11 @@ typeset -gi PATIENCE=1
 
 # breathe SECONDS: after heavy work, a scheduled run rests twice as long as that work took, so the Mac
 # isn't busy for long at a time. Resting stops at half the time limit, so it can't use the limit up.
-# The check keeps the total in rested. A person who is waiting gets no rests.
+# The check keeps the total in rested. A person who is waiting gets no rests, and neither does the very
+# first check-up, because somebody has just set her up and wants to see a score.
 breathe() {
-  (( PATIENCE > 1 )) || return 0
+  local -a reports=("${STORE:-}"/runs/*(N/))
+  (( PATIENCE > 1 && ${#reports} )) || return 0
   local -F left=$(( ${CFG[timeout]:-120} * PATIENCE / 2.0 - rested )) rest=$(( $1 * 2 ))
   (( rest > left )) && (( rest = left ))
   (( rest >= 0.01 )) || return 0

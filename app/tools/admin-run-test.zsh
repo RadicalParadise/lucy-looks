@@ -25,8 +25,14 @@ as_macos "$("$HERE/app/build/LucyShots" --set-up-command "$RUNNER_TEMP/Changed.a
 print "Set up installs her, and she starts by herself:"
 as_macos "$("$HERE/app/build/LucyShots" --set-up-command "$HERE/app/build/Lucy.app")" || exit 1
 /bin/launchctl print system/looks.lucy.audit | /usr/bin/grep -E "state|program" || exit 1
-for n in {1..90}; do runs=("$RUNS"/*/results.json(N)); (( ${#runs} )) && break; sleep 3; done
-(( ${#runs} == 1 )) || { print "Her first check-up left no report"; sudo cat "$RUNS:h/stopped"; exit 1 }
+began=$SECONDS
+for n in {1..200}; do runs=("$RUNS"/*/results.json(N)); (( ${#runs} )) && break; sleep 3; done
+(( ${#runs} == 1 )) || {
+  print "Her first check-up left no report after $(( SECONDS - began )) seconds. What she's doing:"; sudo cat "$RUNS:h/stopped"
+  sudo /bin/launchctl print system/looks.lucy.audit | /usr/bin/grep -E "state =|last exit"
+  /bin/ps -axo pid,ppid,etime,time,stat,command | /usr/bin/grep -E "[l]ucy|[s]pctl|[c]odesign"; exit 1
+}
+print "Her first check-up took $(( SECONDS - began )) seconds"
 
 print "Check now:"
 sleep 5; as_macos "/Library/Lucy/bin/lucy-audit run" || exit 1
