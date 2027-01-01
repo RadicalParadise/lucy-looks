@@ -3,9 +3,9 @@
 typeset -gA R_STATE R_DETAIL R_TIME
 typeset -gA COUNT_OF
 typeset -g SCORE= VERDICT= VERDICT_TEXT=
-typeset -g VERSION=0.5.1-draft
+typeset -g VERSION=0.5.2-draft
 # Goes up whenever the same Mac would get a different score, so nobody compares the two.
-typeset -g SCORING=3
+typeset -g SCORING=4
 
 weight() { case $1 in critical) print 5 ;; important) print 3 ;; *) print 1 ;; esac }
 

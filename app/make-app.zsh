@@ -9,7 +9,7 @@ setopt err_exit no_unset pipe_fail
 export PATH=/usr/bin:/bin:/usr/sbin:/sbin
 HERE=${${(%):-%x}:A:h}
 cd "$HERE"
-VERSION=0.3.2 WHAT=${1:-}
+VERSION=0.3.3 WHAT=${1:-}
 [[ $WHAT == (|--release|--pictures) ]] || { print -u2 "make-app: I don't know $WHAT"; exit 64 }
 [[ $OSTYPE == darwin* ]] || { print -u2 "make-app: This needs a Mac"; exit 1 }
 
@@ -52,7 +52,7 @@ APP=$WORK/Lucy.app
 /bin/cp ../settings/default.conf "$WORK/engine/settings/"
 /usr/bin/find "$WORK/engine" '(' -name .DS_Store -o -name '*.private.conf' ')' -delete
 /bin/chmod -R u=rwX,go=rX "$WORK/engine"
-/usr/bin/find "$WORK/engine" -exec /usr/bin/touch -h -t 202601010000 {} +
+/usr/bin/find "$WORK/engine" -exec /usr/bin/env TZ=UTC /usr/bin/touch -h -t 202601010000 {} +
 (cd "$WORK/engine" && /usr/bin/find bin lib checks settings | LC_ALL=C /usr/bin/sort >../engine.list \
   && COPYFILE_DISABLE=1 /usr/bin/tar --format ustar --no-recursion --uid 0 --gid 0 --uname root --gname wheel -cf ../engine.tar -T ../engine.list)
 /bin/mv "$WORK/engine.tar" "$APP/Contents/Resources/engine.tar"

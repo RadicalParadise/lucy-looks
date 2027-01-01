@@ -7,7 +7,12 @@ on:
 permissions:
   contents: write
 jobs:
+  tests:
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
   release:
+    needs: tests
     runs-on: macos-26
     timeout-minutes: 15
     steps:

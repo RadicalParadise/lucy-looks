@@ -2,6 +2,7 @@ name: tests
 on:
   pull_request:
   workflow_dispatch:
+  workflow_call:  # a release runs them too
 permissions:
   contents: read
 concurrency:

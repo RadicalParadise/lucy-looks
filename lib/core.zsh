@@ -195,7 +195,8 @@ managed() {
 _defaults_answer() {  # KEY
   VALUE=
   if (( RC == 0 )); then VALUE=$(norm "$OUT"); return 0; fi
-  [[ $ERR == *"does not exist"* ]] && return 1
+  # The first is macOS 26, the other two are macOS 27.
+  [[ $ERR == *("does not exist"|"Could not find key '"*"' in domain '"|"Domain '"*"' not found")* ]] && return 1
   unknown "Couldn't read the setting $1"
 }
 # system_pref DOMAIN-OR-PATH KEY / user_pref DOMAIN KEY / host_pref DOMAIN KEY

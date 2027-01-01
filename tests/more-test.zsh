@@ -146,17 +146,25 @@ try web_proxy fail SOCKS "$PX" 0 "<dictionary> {${NL}  SOCKSEnable : 1${NL}}" ""
 PRE=(proxy.expected yes); try web_proxy pass "" "$PX" 0 "<dictionary> {${NL}  HTTPSEnable : 1${NL}}" ""; PRE=()
 
 # Secrets
-LS=("/bin/ls -d *" 0 x "")
+LS=("/bin/ls -d *" 1 "" "ls$GONE"); for d in Desktop Downloads Documents Projects; do LS+=("/bin/ls -d $H/$d" 0 x ""); done
 FD=(); for d in Desktop Downloads Documents Projects; do FD+=("/usr/bin/find -? $H/$d *" 0 $H/$d ""); done
-try loose_secrets pass "" "$LS[@]" "$FD[@]"
+try loose_secrets pass "None found by name in Desktop, Downloads, Documents, Projects" "$LS[@]" "$FD[@]"
+SRC=("/bin/ls -d $H/src" 0 x "" "/usr/bin/find -? $H/src *" 0 "$H/src$NL$H/src/app/.env" "")
+try loose_secrets fail "in: src" "$LS[@]" "$FD[@]" "$SRC[@]"
+PRE=(code_folders "~/work/code , ~/src"); try loose_secrets pass "in Desktop, Downloads, Documents, work/code" "$LS[@]" "$FD[@]" "/bin/ls -d $H/work/code" 0 x "" "/usr/bin/find -? $H/work/code *" 0 "$H/work/code" ""; PRE=()
+try loose_secrets unknown "None of your usual" "/bin/ls *" 1 "" "ls$GONE"
 try loose_secrets fail "1 file(s) look like secrets, in: Downloads" "$LS[@]" "$FD[@]" "/usr/bin/find -? $H/Downloads *" 0 "$H/Downloads$NL$H/Downloads/client_secret.json" ""
 [[ $VALUE != *client_secret* ]] && ok || bad "the report names a secret file"
 try loose_secrets fail "in: Desktop, Downloads" "$LS[@]" "$FD[@]" "/usr/bin/find -? $H/Downloads *" 0 "$H/Downloads$NL$H/Downloads/a/x.pem" "" "/usr/bin/find -? $H/Desktop *" 0 "$H/Desktop$NL$H/Desktop/x.pem" ""
 try loose_secrets unknown "part of" "$LS[@]" "$FD[@]" "/usr/bin/find -? $H/Documents *" 1 "$H/Documents" "Operation not permitted"
 GR=("$LS[@]" "/usr/bin/find *" 0 "$H/Projects$NL$H/Projects/app/.git" "")
 PRE=(roles developer)
-try git_secrets not_here "" "/bin/ls *" 1 "" "ls$GONE"
-try git_secrets pass "" "$GR[@]" "*gitleaks git *" 0 "" ""
+try git_secrets not_here "code_folders" "/bin/ls *" 1 "" "ls$GONE"
+try git_secrets unknown "Couldn't look in src" "$GR[@]" "/bin/ls -d $H/src" 1 "" "Operation not permitted" "*gitleaks git *" 0 "" ""
+try git_secrets fail "Found in: two" "$GR[@]" "/bin/ls -d $H/src" 0 x "" "/usr/bin/find -? $H/src *" 0 "$H/src$NL$H/src/two/.git" "" "*gitleaks git *" 0 "" "" "*gitleaks git $H/src/two *" 3 "" ""
+try git_secrets unknown "part of Projects" "$GR[@]" "/usr/bin/find *" 1 "$H/Projects$NL$H/Projects/app/.git" "Operation not permitted" "*gitleaks git *" 0 "" ""
+try git_secrets not_here "no code projects in Projects" "$LS[@]" "/usr/bin/find *" 0 "$H/Projects" ""
+try git_secrets pass "None in 1 projects, in Projects" "$GR[@]" "*gitleaks git *" 0 "" ""
 try git_secrets fail app "$GR[@]" "*gitleaks git *" 3 "" ""
 # The old audit counted a crash as clean.
 try git_secrets unknown app "$GR[@]" "*gitleaks git *" 2 "" "panic"
@@ -168,8 +176,8 @@ try git_hook fail "No hook" "$GH" 1 "" ""
 try git_hook fail "file is missing" "$HK[@]" "/usr/bin/head -c 1 *" 1 "" "head$GONE"
 try git_hook fail "doesn't run gitleaks" "$HK[@]" "/usr/bin/head -c 200000 *" 0 "echo hi" "" "/usr/bin/stat *" 0 755 ""
 PRE=()
-try private_folders pass "" "$LS[@]" "/usr/bin/stat *" 0 700 ""
-try private_folders fail .ssh "$LS[@]" "/usr/bin/stat *" 0 700 "" "/usr/bin/stat *.ssh" 0 755 "" "/usr/bin/find *" 0 "$H/.ssh$NL$H/.ssh/id" ""
+try private_folders pass "" "/bin/ls -d *" 0 x "" "/usr/bin/stat *" 0 700 ""
+try private_folders fail .ssh "/bin/ls -d *" 0 x "" "/usr/bin/stat *" 0 700 "" "/usr/bin/stat *.ssh" 0 755 "" "/usr/bin/find *" 0 "$H/.ssh$NL$H/.ssh/id" ""
 try private_folders not_here "" "/bin/ls *" 1 "" "ls$GONE"
 
 strftime -s D1 '%Y-%m-%d 08:00:00 +0000' $(( EPOCHSECONDS - 2 * 86400 ))
@@ -222,6 +230,9 @@ s_background() { fake "/usr/bin/sfltool dumpbtm" 0 " #1:$NL    UUID: X$NL    Nam
 changes watch_background s_background Helper
 s_helpers() { local p=/Library/PrivilegedHelperTools; fake "/bin/ls -d $p" 0 x; fake "/usr/bin/find -? $p *" 0 "$p$NL$p/com.h"; fake "/usr/bin/codesign *" 1; fake "/usr/bin/shasum *" 0 "$1  x" }
 changes watch_helpers s_helpers com.h
+shut() { s_helpers x; fake "/usr/bin/shasum *" 1 "" "shasum: com.h: Permission denied" }
+reset; shut; ADMIN=0; NOTE="a helper only root can read"; expect watch_helpers unknown "Needs admin rights to read com.h"
+reset; shut; NOTE="a helper even root can't read"; expect watch_helpers unknown "Couldn't fingerprint com.h"
 s_jobs() { local p=/private/var/at/tabs; fake "/bin/ls -d $p" 0 x; fake "/usr/bin/find -? $p *" 0 "$p$NL$p/alex"; fake '/usr/bin/head *tabs*' 0 x; fake "/usr/bin/shasum *" 0 "$1  x" }
 changes watch_jobs s_jobs tabs/alex
 s_shell() { fake "/usr/bin/head *.zshrc" 0 x; fake "/usr/bin/shasum *" 0 "$1  x"; fake "/bin/cat *" 0 "echo hi" }

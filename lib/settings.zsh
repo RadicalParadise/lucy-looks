@@ -5,7 +5,7 @@
 
 typeset -gA SKIP ACCEPT
 typeset -g SETTINGS_PROBLEM=
-typeset -ga SETTING_NAMES=(brand accent roles admins apps.allowed ports.allowed backup.other private_folders
+typeset -ga SETTING_NAMES=(brand accent roles admins apps.allowed ports.allowed backup.other private_folders code_folders
   proxy.expected require_profiles macos.stay_on timeout every_days report.to report.from)
 typeset -ga LIMIT_NAMES=(backup_days defer_days idle_seconds install_log_days lock_seconds lockout_minutes log_days
   password_days password_history password_length sudo_minutes time_servers update_days wrong_passwords)
@@ -72,6 +72,10 @@ check_settings() {
   done
   for id in report.to report.from; do
     [[ ${CFG[$id]:-a@b.c} =~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$' ]] || { _settings_bad "$id must be one email address"; return 1 }
+  done
+  for part in "${(@s:,:)${CFG[code_folders]:-~/x}}"; do
+    part=${${part## #}%% #}
+    [[ $part == \~/?* && /$part/ != */(.|..)/* ]] || { _settings_bad "code_folders must be folders in your own, such as ~/src, ~/work"; return 1 }
   done
   for part in ${=${CFG[roles]:-}//,/ }; do
     (( ${ROLE_NAMES[(Ie)$part]} )) || { _settings_bad "roles names one that doesn't exist: $part. Lucy knows: ${(j:, :)ROLE_NAMES}"; return 1 }

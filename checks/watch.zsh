@@ -23,6 +23,10 @@ sha() {  # FILE: sets VALUE
   (( RC == 0 )) && [[ $OUT =~ '^\\?([0-9a-f]{64}) ' ]] || return 1
   VALUE=${match[1]}
 }
+no_print() {  # NAME: ends the check after sha or signer couldn't read it
+  [[ $ERR == *"ermission denied"* ]] && ! is_admin && unknown "Needs admin rights to read $1"
+  unknown "Couldn't fingerprint $1"
+}
 # signer PROGRAM: who made it. A signed program keeps its fingerprint when it
 # updates itself. Anything unsigned is fingerprinted by its contents.
 signer() {
@@ -40,12 +44,12 @@ signer() {
 }
 saw_file() {  # LABEL FILE: a missing file is nothing to report, an unreadable one ends the check
   can_open "$2" || return 0
-  sha "$2" || unknown "Couldn't fingerprint $1"
+  sha "$2" || no_print "$1"
   saw "$1" "$VALUE"
 }
 saw_listed() {  # FILE: it was in a listing, so it counts even when it can't be opened
   run /usr/bin/head -c 1 "$1"
-  if (( RC == 0 )); then sha "$1" || unknown "Couldn't fingerprint $1"; saw "$1" "$VALUE"
+  if (( RC == 0 )); then sha "$1" || no_print "$1"; saw "$1" "$VALUE"
   elif [[ $ERR == *("No such file"|"Is a directory")* ]]; then saw "$1" "not a file"
   else unknown "Not allowed to read $1"; fi
 }
@@ -164,7 +168,7 @@ watch_startup() {
   for dir in "$LUCY_HOME/Library/LaunchAgents" /Library/LaunchAgents /Library/LaunchDaemons; do
     list_dir "$dir" -name '*.plist' || continue
     for f in ${(f)OUT}; do
-      sha "$f" || unknown "Couldn't fingerprint $(here "$f")"
+      sha "$f" || no_print "$(here "$f")"
       print_=$VALUE
       # The file can stay the same while a program it uses is swapped, so follow every argument.
       first=
@@ -214,7 +218,7 @@ watch_helpers() {
   local f; SEEN=()
   if list_dir /Library/PrivilegedHelperTools \( -type f -o -type l \); then
     for f in ${(f)OUT}; do
-      signer "$f" || unknown "Couldn't fingerprint ${f:t}"
+      signer "$f" || no_print "${f:t}"
       saw "${f:t}" "$VALUE"
     done
   fi
@@ -254,7 +258,7 @@ saw_shell() {
   FOLLOWED[$file]=1
   # A missing file that would be loaded is worth knowing: it counts the day it appears.
   can_open "$file" || { (( depth )) && saw "$label" missing; return 0 }
-  sha "$file" || unknown "Couldn't fingerprint $label"
+  sha "$file" || no_print "$label"
   saw "$label" "$VALUE"
   (( depth >= 8 || ${#FOLLOWED} > 300 )) && { saw "$label loads more than Lucy follows" "not followed"; return 0 }
   run_ok /bin/cat "$file"
@@ -497,9 +501,9 @@ watch_hidden_programs() {
   [[ -n $LUCY_HOME ]] || unknown "Nobody is signed in"
   find_ok -L "$LUCY_HOME" -maxdepth 1 -name '.*' -type f -perm +111
   (( RC )) && unknown "Could only search part of your home folder"
-  for f in ${(f)OUT}; do signer "$f" || unknown "Couldn't fingerprint ${f:t}"; saw "~/${f:t}" "$VALUE"; done
+  for f in ${(f)OUT}; do signer "$f" || no_print "${f:t}"; saw "~/${f:t}" "$VALUE"; done
   if hidden_in_support; then
-    for f in ${(f)OUT}; do signer "$f" || unknown "Couldn't fingerprint ${f:t}"; saw "$(here "$f")" "$VALUE"; done
+    for f in ${(f)OUT}; do signer "$f" || no_print "${f:t}"; saw "$(here "$f")" "$VALUE"; done
   fi
   compare watch_hidden_programs "programs"
 }

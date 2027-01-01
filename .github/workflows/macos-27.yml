@@ -1,0 +1,24 @@
+name: macos-27
+# Does she work on macOS 27 too? Started by hand, because she's built for macOS 26.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-mac:
+    # A throwaway macOS 27 machine. The test breaks its settings on purpose.
+    runs-on: xcode-27
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: What she says before anything is broken
+        run: |
+          sw_vers
+          defaults read com.apple.loginwindow no-such-setting || true
+          defaults read com.example.no-such-domain x || true
+          /sbin/nfsd status || true
+          zsh -f bin/lucy-audit --store "$RUNNER_TEMP/first" || true
+      - name: Break this Mac and see whether Lucy notices
+        run: sudo /bin/zsh -f tests/real-mac-test.zsh --yes-break-this-mac

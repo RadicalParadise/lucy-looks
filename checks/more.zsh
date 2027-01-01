@@ -273,11 +273,15 @@ web_proxy() {
 SEC="Keys and secrets"
 check loose_secrets "$SEC" important everyone "Lucy" "No passwords or keys are lying around in your folders" \
   "Move them into your password manager, then put the file in the Trash."
+# code_folders: sets CODE to the folders that hold code, without the home folder in front
+code_folders() {
+  CODE=("${(@s:,:)${CFG[code_folders]:-~/Projects, ~/src, ~/code, ~/Developer, ~/repos}}")
+  CODE=("${(@)CODE## #}"); CODE=("${(@)CODE%% #}"); CODE=("${(@)CODE#\~/}")
+}
 loose_secrets() {
   [[ -n $LUCY_HOME ]] || unknown "Nobody is signed in"
-  local d n=0
-  local -a hits dirs=(Desktop Downloads Documents Projects)
-  for d in $dirs; do
+  local d; local -a hits looked CODE; code_folders
+  for d in Desktop Downloads Documents "$CODE[@]"; do
     run /bin/ls -d "$LUCY_HOME/$d"
     (( RC )) && { [[ $ERR == *"No such file"* ]] && continue; unknown "Couldn't look in $d" }
     find_ok "$LUCY_HOME/$d" \( -name node_modules -o -name .venv -o -name .git -o -name '*.photoslibrary' \) -prune -false -o -type f \( \
@@ -286,35 +290,38 @@ loose_secrets() {
       -o -iname 'oauth2*.txt' -o -iname '*service*account*.json' \)
     (( RC )) && [[ -z $OUT ]] && unknown "Could only search part of $d"
     [[ -n $OUT ]] && hits+=(${(f)OUT})
-    (( n++ ))
+    looked+=("$d")
   done
+  hits=(${(u)hits})
   # Names can be sensitive, so the report says how many and in which folder.
   (( ${#hits} )) && failed "${#hits} file(s) look like secrets, in: ${(j:, :)${(@u)${(@)hits#$LUCY_HOME/}%%/*}}"
-  (( n )) || unknown "None of your usual folders could be found"
-  passed "None found by name"
+  (( ${#looked} )) || unknown "None of your usual folders could be found"
+  passed "None found by name in ${(j:, :)looked}"
 }
 check git_secrets "$SEC" important role:developer "Lucy" "No secrets are saved in your code's history" \
   "In Terminal, run gitleaks git on the project, then change any password or key it finds."
 git_secrets() {
-  local repo n=0; local -a bad
+  local d repo part=0; local -a bad repos looked CODE; code_folders
   brew_tool gitleaks || unknown "gitleaks isn't installed, so the history can't be searched"
   local tool=$VALUE
-  run /bin/ls -d "$LUCY_HOME/Projects"
-  if (( RC )); then
-    [[ $ERR == *"No such file"* ]] && not_here "There's no Projects folder"
-    unknown "Couldn't look in Projects"
-  fi
-  find_ok "$LUCY_HOME/Projects" -maxdepth 3 -name .git -prune
-  local part=$RC
-  for repo in ${(f)OUT}; do
-    repo=${repo:h}; (( n++ ))
+  for d in "$CODE[@]"; do
+    run /bin/ls -d "$LUCY_HOME/$d"
+    (( RC )) && { [[ $ERR == *"No such file"* ]] && continue; unknown "Couldn't look in $d" }
+    find_ok "$LUCY_HOME/$d" -maxdepth 3 -name .git -prune
+    (( RC )) && part=1
+    looked+=("$d") repos+=(${(f)OUT})
+  done
+  (( ${#looked} )) || not_here "None of these folders is there: ${(j:, :)CODE}. The setting code_folders names others"
+  repos=(${(u)repos})
+  for repo in $repos; do
+    repo=${repo:h}
     run_user "$tool" git "$repo" --no-banner --redact --exit-code 3
     case $RC in 0) ;; 3) bad+=("${repo:t}") ;; *) unknown "The search stopped on ${repo:t}" ;; esac
   done
   (( ${#bad} )) && failed "Found in: ${(j:, :)bad}"
-  (( part )) && unknown "Could only search part of Projects"
-  (( n )) || not_here "There are no code projects"
-  passed "None in $n projects"
+  (( part )) && unknown "Could only search part of ${(j:, :)looked}"
+  (( ${#repos} )) || not_here "There are no code projects in ${(j:, :)looked}"
+  passed "None in ${#repos} projects, in ${(j:, :)looked}"
 }
 check git_hook "$SEC" minor role:developer "Lucy" "New code is checked for secrets before it's saved" \
   "Set up the gitleaks pre-commit hook for all projects."

@@ -128,6 +128,18 @@ try os_software_update_deferral fail "90 days" "/usr/bin/osascript *enforcedSoft
 LW=/Library/Preferences/com.apple.loginwindow
 try system_settings_automatic_login_disable pass ""
 try system_settings_automatic_login_disable fail "" "$R $LW autoLoginUser" 0 alex ""
+# macOS 27 says it in other words when nobody ever set something. Any other trouble is still "couldn't check".
+for said in "Error: Could not find key 'x' in domain 'y'." "Error: Domain 'y' not found."; do
+  D=("/usr/bin/defaults *" 1 "" "$said")
+  for id in system_settings_automatic_login_disable system_settings_hot_corners_secure system_settings_password_hints_disable \
+    system_settings_bluetooth_sharing_disable os_airdrop_disable; do
+    reset; run_check $id; was="$STATE $VALUE"
+    reset; fake "$D[@]"; run_check $id; [[ "$STATE $VALUE" == "$was" && $STATE != unknown ]] && ok || bad "$id on macOS 27: $STATE $VALUE, not $was"
+  done
+done
+for said in "" "Error: Could not read domain 'y'." "x not found" "Could not find key"; do
+  try system_settings_automatic_login_disable unknown "Couldn't read" "/usr/bin/defaults *" 1 "" "$said"
+done
 SL="/usr/sbin/sysadminctl -screenLock status"
 for id in system_settings_screensaver_password_enforce system_settings_screensaver_ask_for_password_delay_enforce; do
   try $id pass "" "$SL" 0 "" "sysadminctl[1:2] screenLock delay is immediate"

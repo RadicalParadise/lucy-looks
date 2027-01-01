@@ -76,7 +76,8 @@ These are the gaps we know about:
 - **Extensions are known by name.** A browser or editor extension that turns bad in an update keeps its name, so she won't notice.
 - **Somebody else's Wi-Fi.** The network chooses your name servers, and she doesn't list those. She lists the ones set on the Mac itself.
 - **Places she doesn't look yet:** app permissions such as screen recording, sign-in plug-ins, firewall rules added by hand, git hooks inside projects, and the settings of AI tools.
-- **Files that look like secrets are found by name,** not by what's in them.
+- **Files that look like secrets are found by name,** not by what's in them. She looks in Desktop, Downloads, Documents and the usual folders for code. The report names the ones she searched, and `code_folders` in the settings changes them.
+- **macOS 27.** She's built for macOS 26. On 27 she has only been tried in Terminal, without admin rights.
 - **Folders macOS keeps closed.** When she runs by herself, macOS may not let her into Desktop, Documents and Downloads. She then says "couldn't check".
 - **Short-lived ports.** UDP ports from 49152 up are listed, not failed, because ordinary programs use them all the time.
 - **Notifications can be silenced.** They run as you, so a harmful program running as you could switch them off or fake one. It can't change the reports, so look at those now and then.

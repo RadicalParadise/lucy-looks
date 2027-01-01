@@ -117,12 +117,12 @@ conf "accept.open_ports = Alex | 2026-12-01 | 2027-06-01 | Support tool" && ok |
 for text in "skip.open_ports =" "skip.no_such_check = x" "accept.open_ports = Alex | soon | later | x" "accept.open_ports = Alex | 2026-12-01 | 2027-06-01" "just words" "limit.idle_seconds = many" "macos.stay_on = path[1]" "accept.open_ports = Alex | 26-12-01 | 27-06-01 | x" "timeout = 0" \
   "port.allowed = x@ABCDE12345:1" "Timeout = 20" "limit.idle_second = 900" "limit.x = 1" "software. = x" "skip = x" "timeout.x = 3" "timeout = 20${NL}timeout = 30" "skip.open_ports = a${NL}skip.open_ports = b" \
   "admins =" "skip.watch_settings = no thanks" "accept.lucy_protected = Alex | 2026-12-01 | 2027-06-01 | x" "require_profiles = maybe" "proxy.expected = 1" "roles = developper" "accent = green" \
-  "every_days = 0" "every_days = 90" "report.to = a@b.c, d@e.f" "report.to = me" "ports.allowed = x@ABCDE12345" "ports.allowed = x:1, y:70000" \
+  "code_folders = src" "code_folders = /Users/alex/src" "code_folders = ~/" "code_folders = ~/src, ~/../sam" "code_folders = ~/src,, ~/work" "every_days = 0" "every_days = 90" "report.to = a@b.c, d@e.f" "report.to = me" "ports.allowed = x@ABCDE12345" "ports.allowed = x:1, y:70000" \
   "software.Guard = /Applications/Guard.app | ABCDE12345" "software.Guard = Guard.app | ABCDE12345 | Guard" "software.Guard = /Applications/Guard.app | ABCDE1234 | Guard"; do
   if conf "$text"; then bad "accepted a bad setting: $text"
   elif [[ -n $SETTINGS_PROBLEM ]]; then ok; else bad "no reason given for: $text"; fi
 done
-conf "software.Guard = /Applications/Guard.app | ABCDE12345 | Guard | | com.guard.filter${NL}ports.allowed = x@ABCDE12345:7070, y@apple:*${NL}limit.time_servers = a.example${NL}report.to = me@example.com${NL}roles = developer" && ok || bad "refused good settings: $SETTINGS_PROBLEM"
+conf "software.Guard = /Applications/Guard.app | ABCDE12345 | Guard | | com.guard.filter${NL}ports.allowed = x@ABCDE12345:7070, y@apple:*${NL}limit.time_servers = a.example${NL}report.to = me@example.com${NL}roles = developer${NL}code_folders = ~/src , ~/My Work/code.d" && ok || bad "refused good settings: $SETTINGS_PROBLEM"
 conf "brand = x${NL}${NL}# note${NL}port.allowed = y"; [[ $SETTINGS_PROBLEM == "Line 4 of c.conf"*"port.allowed" ]] && ok || bad "didn't name the line: $SETTINGS_PROBLEM"
 # Every name the checks use is one the settings accept, and the other way round.
 used=(${(u)${(f)"$(grep -rhoE 'CFG\[[a-z._]+\]' "$LUCY_DIR"/{lib,checks,bin} | sed 's/CFG.//;s/.$//')"}}) limits=(${(u)${(f)"$(grep -rhoE '[(]limit [a-z_]+' "$LUCY_DIR"/checks | sed 's/.limit //')"}})
@@ -146,7 +146,7 @@ grep -q '<script>' "$STORE/runs/$first/report.html" && bad "a detail got into th
 grep -q "default-src 'none'" "$STORE/runs/$first/report.html" && ok || bad "the page would load things"
 grep -q 'red;}' "$STORE/runs/$first/report.html" && bad "a setting got into the page's style" || ok
 grep -q 'blocked her from changing files, connecting to the internet. Nothing blocked her from looking up website names' "$STORE/runs/$first/report.html" && ok || bad "the report doesn't say what the lock did"
-grep -q '"locked": true, "lock": {"no_changes": true, "no_connections": true, "no_lookups": false}, "scoring": 3' "$STORE/runs/$first/results.json" && ok || bad "results.json doesn't say what the lock did"
+grep -q '"locked": true, "lock": {"no_changes": true, "no_connections": true, "no_lookups": false}, "scoring": 4' "$STORE/runs/$first/results.json" && ok || bad "results.json doesn't say what the lock did"
 verify_store >/dev/null && ok || bad "a clean record didn't verify"
 CLEAN=$STORE n=0
 spoil() {  # each time on a fresh copy
