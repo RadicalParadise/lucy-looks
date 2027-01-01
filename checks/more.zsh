@@ -178,17 +178,18 @@ check open_ports "$NET" important everyone "Lucy" "No unexpected program accepts
 open_ports() {
   # ports.allowed = program@maker:port, …   Both TCP and UDP. "*" allows any port for a program.
   # The maker is an Apple team ID, "apple", or the file's own fingerprint if nobody signed it.
-  local line pid proc addr port; local -a bad allowed brief; local -A MAKER
+  local line pid proc addr port; local -a bad allowed brief nearby; local -A MAKER
   run /usr/sbin/lsof -nP +c 0 -iTCP -sTCP:LISTEN -FcPn
   _ports_read || { is_admin && unknown "macOS listed no open ports at all" }
   run /usr/sbin/lsof -nP +c 0 -iUDP -FcPn
   _ports_read || { is_admin && unknown "macOS listed no UDP ports at all" }
-  bad=(${(u)bad}) allowed=(${(u)allowed}) brief=(${(u)brief})
+  bad=(${(u)bad}) allowed=(${(u)allowed}) brief=(${(u)brief}) nearby=(${(u)nearby})
   (( ${#bad} )) && failed "Open to the network: ${(j:, :)bad}"
   is_admin || unknown "Without admin rights, only your own programs can be seen. None of those are open"
   local said="Nothing is open"
   (( ${#allowed} )) && said="Only what you allow: ${(j:, :)allowed}"
   (( ${#brief} )) && said+=". Also on short-lived ports: ${(j:, :)brief}"
+  (( ${#nearby} )) && said+=". Also looking for devices nearby: ${(j:, :)nearby}"
   passed "$said"
 }
 _code_hash() {  # WHAT…: sets VALUE to the fingerprint inside its signature
@@ -252,6 +253,9 @@ _ports_read() {
           # macOS's own name, time and address services. Handoff and AirDrop use a different port each time.
           # It has to be Apple's own copy.
           [[ $VALUE == apple:* && ( $proc == rapportd || $proto == UDP && $proc:$port == (mDNSResponder:5353|timed:123|configd:546|configd:68|launchd:137|launchd:138|netbiosd:137|netbiosd:138) ) ]] && continue
+          # Browsers and developer tools find devices on the same network here. They're listed, but don't fail. One
+          # that borrows macOS's own name does, and so does one whose file was swapped or can't be read.
+          if [[ $proto:$port == UDP:5353 && $proc != mDNSResponder* && $VALUE != (|swapped*) ]]; then nearby+=("$proc (UDP 5353)"); continue; fi
           if _port_allowed "$proc" "$port" "$VALUE"; then allowed+=("$proc ($proto $port)")
           else bad+=("$proc ($proto $port)${WHY:+, $WHY}"); fi ;;
     esac

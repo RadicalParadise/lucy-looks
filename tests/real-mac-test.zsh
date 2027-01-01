@@ -37,7 +37,7 @@ print 'timeout = 110' >$L/settings/default.conf
 /bin/mkdir -p /private/var/parked && /bin/mv /Applications/Xcode*.app /private/var/parked/ 2>/dev/null
 
 typeset -A NOW WHY
-SU=/Library/Preferences/com.apple.SoftwareUpdate CHECKED=
+SU=/Library/Preferences/com.apple.SoftwareUpdate CHECKED= LONG_AGO="2026-01-02 08:00:00 +0000"
 look() {  # runs Lucy and reads the results. CHECKED is when macOS had last looked for updates
   local out
   CHECKED=$(/usr/bin/defaults read $SU LastFullSuccessfulDate)
@@ -202,7 +202,7 @@ REAL_DNS=$(/usr/sbin/scutil --dns | /usr/bin/awk '/nameserver/{print $3; exit}')
   /usr/sbin/networksetup -setdnsservers Ethernet $REAL_DNS 1.1.1.1
   # The deepest protections: the root account, the check on signed programs, and news of updates
   /usr/bin/dscl . -passwd /Users/root "Lucy-$RANDOM-$RANDOM"; /usr/sbin/nvram boot-args="amfi_get_out_of_my_way=1"
-  /usr/bin/defaults write $SU LastFullSuccessfulDate -date "2026-01-02 08:00:00 +0000"
+  /usr/bin/defaults write $SU LastFullSuccessfulDate -date "$LONG_AGO"
   /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -restart -agent
   /usr/bin/python3 -c 'import socket,time;s=socket.socket();s.bind(("0.0.0.0",7070));s.listen();time.sleep(600)' &
   /bin/sleep 2
@@ -249,10 +249,12 @@ is watch_dns fail "Ethernet: 1.1.1.1"
 is watch_background fail com.google.keystone.agent
 is os_root_disable fail
 is os_mobile_file_integrity_enable fail
-if [[ $CHECKED != "$(/usr/bin/defaults read $SU LastFullSuccessfulDate)" ]]; then
-  print "        macOS looked for updates during the run, so this one is asked again by itself"
-  /usr/bin/defaults write $SU LastFullSuccessfulDate -date "2026-01-02 08:00:00 +0000"; alone system_settings_softwareupdate_current; CHECKED=changed
-fi
+# macOS can look for updates at any moment after the old date is written, also before Lucy starts
+for again in 1 2 3; do
+  [[ "$(/usr/bin/defaults read $SU LastFullSuccessfulDate)" == "$LONG_AGO" ]] && break
+  print "        macOS looked for updates meanwhile, so this one is asked again by itself"
+  /usr/bin/defaults write $SU LastFullSuccessfulDate -date "$LONG_AGO"; alone system_settings_softwareupdate_current; CHECKED=changed
+done
 is system_settings_softwareupdate_current fail
 is system_settings_remote_management_disable fail
 # Somebody without admin rights must never hear "pass" about something that's broken.

@@ -79,7 +79,7 @@ These are the gaps we know about:
 - **Files that look like secrets are found by name,** not by what's in them. She looks in Desktop, Downloads, Documents and the usual folders for code. The report names the ones she searched, and `code_folders` in the settings changes them.
 - **macOS 27.** She's built for macOS 26. On 27 she has only been tried in Terminal, without admin rights.
 - **Folders macOS keeps closed.** When she runs by herself, macOS may not let her into Desktop, Documents and Downloads. She then says "couldn't check".
-- **Short-lived ports.** UDP ports from 49152 up are listed, not failed, because ordinary programs use them all the time.
+- **Short-lived ports.** UDP ports from 49152 up are listed, not failed, because ordinary programs use them all the time. So is UDP 5353, where browsers and developer tools look for devices nearby.
 - **Notifications can be silenced.** They run as you, so a harmful program running as you could switch them off or fake one. It can't change the reports, so look at those now and then.
 - **Notifications and emails need an administrator's account,** because only administrators can read her reports.
 - **Not proven on a real Mac.** Breaking a real Mac shows that most critical checks notice. These can't be broken there, so they're only tested with made-up answers: the sealed system disk, Gatekeeper, new configuration profiles, and a screen that unlocks without a password.

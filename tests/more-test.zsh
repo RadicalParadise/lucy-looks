@@ -121,6 +121,14 @@ ON 4321; OPEN=("$QUIET[@]" "$ANY[@]" "$reply[@]")
 try open_ports fail "ExampleDesk (TCP 4321)" "$OPEN[@]"
 try open_ports fail "tool (UDP 4000)" "$QUIET[@]" "$U_" 0 "p1${NL}ctool${NL}f5${NL}PUDP${NL}n*:4000" ""
 try open_ports pass "short-lived ports: ExampleDesk (UDP 61234)" "$QUIET[@]" "$ANY[@]" "$U_" 0 "p1${NL}cExampleDesk${NL}f5${NL}PUDP${NL}n*:61234" ""
+# Finding devices nearby: listed for any program, unless it borrows macOS's name, was swapped or can't be read
+NEAR=("$QUIET[@]" "$ANY[@]" "$U_" 0 "p1${NL}cExampleDesk${NL}f5${NL}PUDP${NL}n*:5353" "")
+try open_ports pass "Nothing is open. Also looking for devices nearby: ExampleDesk (UDP 5353)" "$NEAR[@]"
+try open_ports pass "nearby: ExampleDesk" "$NEAR[@]" "/usr/bin/codesign --verify *$AD" 1 "" "" "/usr/bin/shasum *" 0 "${(l:64::c:)}  x" ""
+try open_ports fail "ExampleDesk (UDP 5353)" "$NEAR[@]" "/usr/bin/codesign --verify +1" 1 "" "invalid signature"
+try open_ports fail "ExampleDesk (UDP 5353)" "$NEAR[@]" "/usr/sbin/lsof * -p 1 -d txt *" 1 "" ""
+try open_ports fail "mDNSResponder (UDP 5353)" "$NEAR[@]" "$U_" 0 "p1${NL}cmDNSResponder${NL}f5${NL}PUDP${NL}n*:5353" ""
+try open_ports fail "ExampleDesk (TCP 5353)" "$NEAR[@]" "$U_" 0 "p1${NL}cExampleDesk${NL}f5${NL}PTCP${NL}n*:5353" ""
 PRE=(ports.allowed "Other@BBBBB22222:1, ExampleDesk@AAAAA11111:4321")
 try open_ports pass "Only what you allow: ExampleDesk (TCP 4321)" "$OPEN[@]"
 ON 9; try open_ports fail "ExampleDesk (TCP 9)" "$OPEN[@]" "$reply[@]"
