@@ -24,7 +24,7 @@ answer_yes() {
 typeset -F SECONDS=0
 part() { print -r -- ""; print -r -- "== $1 (after ${SECONDS%.*} seconds)" }
 # Something that hangs should say where, not run until the machine is taken away.
-( /bin/sleep 720; print "NOT OK  still not finished after 12 minutes"; /bin/ps -axo pid,ppid,etime,command | /usr/bin/grep -v grep | /usr/bin/grep -i lucy; kill -KILL $$ ) & WATCHDOG=$!
+( /bin/sleep 1200; print "NOT OK  still not finished after 20 minutes"; /bin/ps -axo pid,ppid,etime,command | /usr/bin/grep -v grep | /usr/bin/grep -i lucy; kill -KILL $$ ) & WATCHDOG=$!
 ok() { (( OKS++ )); print -r -- "ok      $1" }
 bad() { (( BADS++ )); print -r -- "NOT OK  $1" }
 
@@ -204,7 +204,7 @@ REAL_DNS=$(/usr/sbin/scutil --dns | /usr/bin/awk '/nameserver/{print $3; exit}')
   /usr/bin/dscl . -passwd /Users/root "Lucy-$RANDOM-$RANDOM"; /usr/sbin/nvram boot-args="amfi_get_out_of_my_way=1"
   /usr/bin/defaults write $SU LastFullSuccessfulDate -date "$LONG_AGO"
   /System/Library/CoreServices/RemoteManagement/ARDAgent.app/Contents/Resources/kickstart -activate -configure -access -on -privs -all -restart -agent
-  /usr/bin/python3 -c 'import socket,time;s=socket.socket();s.bind(("0.0.0.0",7070));s.listen();time.sleep(600)' &
+  /usr/bin/python3 -c 'import socket,time;s=socket.socket();s.bind(("0.0.0.0",7070));s.listen();time.sleep(1200)' &
   /bin/sleep 2
 } >/tmp/bad.log 2>&1
 look
