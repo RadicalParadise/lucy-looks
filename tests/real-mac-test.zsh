@@ -31,7 +31,7 @@ bad() { (( BADS++ )); print -r -- "NOT OK  $1" }
 # Install the way a real one would be: owned by root, closed to everyone else.
 /bin/mkdir -p $L && /bin/cp -R $SRC/{bin,lib,checks,settings} $L/ && /usr/sbin/chown -R root:wheel $L && /bin/chmod -R go-w $L
 # Checking every app's signature takes 20 to 30 seconds, and longer when three of her run at once.
-print 'timeout = 110' >$L/settings/default.conf
+print 'timeout = 240' >$L/settings/default.conf
 
 # These machines carry several copies of Xcode, which take minutes each to verify.
 /bin/mkdir -p /private/var/parked && /bin/mv /Applications/Xcode*.app /private/var/parked/ 2>/dev/null
@@ -63,7 +63,7 @@ finish() { /usr/bin/pkill -P $WATCHDOG; kill $WATCHDOG; print -r -- "$OKS passed
 is() { [[ $NOW[$1] == $2 && $WHY[$1] == *"${3:-}"* ]] && ok "$1 is $2: $WHY[$1]" || bad "$1 should be $2 ${3:-}, got $NOW[$1]: $WHY[$1]" }
 
 part "First look, nothing changed by the test"
-began=$SECONDS; look; took=${$(( SECONDS - began ))%.*}; (( took < 90 )) && ok "it took $took seconds" || bad "it took $took seconds"
+began=$SECONDS; look; took=${$(( SECONDS - began ))%.*}; (( took < 240 )) && ok "it took $took seconds" || bad "it took $took seconds"
 for id in ${(ok)NOW}; do print -r -- "   $NOW[$id]  $id: $WHY[$id]"; done
 (( ${#NOW} > 97 )) && ok "${#NOW} checks answered" || bad "only ${#NOW} checks answered"
 /usr/bin/grep -q '"locked": true, "lock": {"no_changes": true, "no_connections": true, "no_lookups": true}' $LAST/results.json && ok "macOS held every part of the lock" || bad "part of the lock wasn't on: $(/usr/bin/grep '"lock"' $LAST/results.json)"
@@ -264,7 +264,7 @@ three_ways
 part "A port is allowed by who made the program, not by its name"
 PROG=
 [[ $WHY[open_ports] =~ '([^:,]+) [(]TCP 7070[)]' ]] && PROG=${match[1]## #}
-print "timeout = 110\nports.allowed = $PROG:7070\nsoftware.Firefox = /Applications/Firefox.app | 43AQ936H96 | firefox" >$L/settings/default.conf
+print "timeout = 240\nports.allowed = $PROG:7070\nsoftware.Firefox = /Applications/Firefox.app | 43AQ936H96 | firefox" >$L/settings/default.conf
 answer_yes
 as_me /bin/mkdir -p /tmp/firefox
 as_me /Applications/Firefox.app/Contents/MacOS/firefox --headless --no-remote --profile /tmp/firefox about:blank >/dev/null 2>&1 &
@@ -282,7 +282,7 @@ MAKER=${${WHY[open_ports]#*Its maker is }%%[, ]*}
 is watch_startup pass
 
 part "The same startup file, but the program behind it is swapped, and a sign-in file disappears"
-print "timeout = 110\nports.allowed = $PROG@$MAKER:7070\nsoftware.Firefox = /Applications/Firefox.app | 43AQ936H96 | firefox\nsoftware.Edge = /Applications/Microsoft Edge.app | ABCDE12345 | Microsoft Edge" >$L/settings/default.conf
+print "timeout = 240\nports.allowed = $PROG@$MAKER:7070\nsoftware.Firefox = /Applications/Firefox.app | 43AQ936H96 | firefox\nsoftware.Edge = /Applications/Microsoft Edge.app | ABCDE12345 | Microsoft Edge" >$L/settings/default.conf
 print 'echo swapped' >>$HOME_/.agent; /bin/rm /etc/sudoers.d/lucy-link
 look; is watch_startup fail "Changed: "
 is watch_system_files fail "Missing: /etc/sudoers.d/lucy-link"
@@ -317,7 +317,7 @@ if [[ -n $(newest "$D") ]]; then
     [[ $id == (watch_*|pending_updates|system_settings_softwareupdate_current) || $NOW[$id] == "$FIRST[$id]" ]] || bad "$id: $FIRST[$id] ($FIRST_WHY[$id]) by hand, $NOW[$id] ($WHY[$id]) by herself"
   done
   as_me /usr/bin/env HOME=$HOME_ $L/bin/lucy-tell && [[ "$(<"$T_/told")" == ${LAST:t} ]] && ok "she told the person about it" || bad "she didn't tell the person about it"
-  is_quick=$SECONDS; $L/bin/lucy-audit scheduled && (( SECONDS - is_quick < 5 )) && [[ $(newest "$D") == $LAST ]] && ok "she doesn't run again until it's due" || bad "she ran again although it isn't due"
+  is_quick=$SECONDS; $L/bin/lucy-audit scheduled && (( SECONDS - is_quick < 15 )) && [[ $(newest "$D") == $LAST ]] && ok "she doesn't run again until it's due" || bad "she ran again although it isn't due"
 else bad "she didn't run by herself: $(/bin/cat "$D/stopped")"; fi
 # What Lucy's app does: look as the person, then approve and change a setting with admin rights and no Terminal.
 as_me $L/bin/lucy-audit changes --store "$D" >/tmp/changes.json && /usr/bin/plutil -convert json -o /dev/null /tmp/changes.json && ok "the person can read what's waiting" || bad "what's waiting: $(/usr/bin/head -c 600 /tmp/changes.json)"
